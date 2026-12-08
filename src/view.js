@@ -47,10 +47,9 @@ export class View {
     this.light.shadow.normalBias = 0.12
     this.scene.add(this.light, this.light.target)
     this.stock = new T.Group()
-    this.guides = new T.Group()
     this.picks = new T.Group()
     this.ground = new T.Group()
-    this.scene.add(this.stock, this.guides, this.picks, this.ground)
+    this.scene.add(this.stock, this.picks, this.ground)
     this.highlight = new T.Mesh(
       new T.BufferGeometry(),
       new T.MeshBasicMaterial({
@@ -185,7 +184,7 @@ export class View {
     if (!this.design) return
     this.clearHover()
     dispose(this.picks)
-    dispose(this.guides)
+    this.guides = []
     this.pickMaterial ??= new T.MeshBasicMaterial({
       side: T.DoubleSide,
       visible: false,
@@ -232,22 +231,9 @@ export class View {
         pick.userData = { f, on, shared: !isolated }
         pick.renderOrder = 3
         this.picks.add(pick)
-        const path = new T.BufferGeometry().setFromPoints([...ps, ps[0]].map(V))
-        const line = new T.Line(
-          path,
-          new T.LineDashedMaterial({
-            color: on ? 0x3f7465 : 0x728b7d,
-            dashSize: on ? 10000 : 2.5,
-            gapSize: 1.7,
-            transparent: true,
-            opacity: isolated ? 0.77 : on ? 0.4 : 0.37,
-            depthTest: !isolated,
-            depthWrite: false,
-          }),
-        )
-        line.computeLineDistances()
-        line.renderOrder = 4
-        this.guides.add(line)
+        if (isolated || f.p === 0 || f.p === this.design.sizes[f.a].length) {
+          this.guides.push({ a: f.a, side: f.p === 0 ? -1 : 1, on, points: ps })
+        }
       }
     this.draw()
   }
@@ -331,6 +317,32 @@ export class View {
     const project = (p) => {
       const v = V(p).project(this.camera)
       return [((v.x + 1) * w) / 2, ((1 - v.y) * h) / 2]
+    }
+    // Screen-space strokes keep empty selectable faces legible at any pixel ratio.
+    if (this.edit && this.guides) {
+      const direction = this.camera.getWorldDirection(new T.Vector3()).toArray()
+      const paths = [[], []]
+      for (const face of this.guides) {
+        if (this.plane === 'all' && face.side * direction[face.a] >= 0) continue
+        const outline = face.points
+          .map((p) =>
+            project(p)
+              .map((n) => n.toFixed(2))
+              .join(' '),
+          )
+          .join('L')
+        paths[Number(face.on)].push('M' + outline + 'Z')
+      }
+      paths.forEach((outline, on) =>
+        svg(this.drawing, 'path', {
+          d: outline.join(''),
+          fill: 'none',
+          stroke: on ? '#2e6655' : '#506c60',
+          'stroke-width': on ? 1.1 : 1.3,
+          'stroke-dasharray': on ? 'none' : '5 4',
+          opacity: on ? 0.58 : 0.72,
+        }),
+      )
     }
     const [x, y, z] = this.dims,
       offset = Math.max(...this.dims) * 0.08
