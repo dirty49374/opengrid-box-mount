@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#182725" />
+    <title>Box Mount · openGrid</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23f5a268'/%3E%3Cpath d='m8 15 12-7 12 7v12l-12 7-12-7z m0 0 12 7 12-7 m-12 7v12' fill='none' stroke='%23233230' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="assets/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brandmark" data-icon="cube"></span
+        ><strong>Box Mount</strong><i></i><span class="platform">openGrid</span>
+      </div>
+      <div class="doc-tools">
+        <button
+          id="undo"
+          class="iconbtn"
+          title="실행 취소 (Ctrl/⌘ Z)"
+          aria-label="실행 취소"
+          data-icon="undo"
+        ></button>
+        <button
+          id="redo"
+          class="iconbtn"
+          title="다시 실행 (Ctrl/⌘ Shift Z)"
+          aria-label="다시 실행"
+          data-icon="redo"
+        ></button
+        ><i></i>
+        <button id="load" title="설계 JSON 열기">
+          <span data-icon="folder"></span><span>열기</span>
+        </button>
+        <button id="save" title="설계 JSON 저장">
+          <span data-icon="save"></span><span>저장</span>
+        </button>
+        <input type="file" id="file" accept=".json,application/json" hidden />
+      </div>
+    </header>
+    <main>
+      <aside>
+        <div class="aside-title">
+          <span class="ink-icon" data-icon="sliders"></span>
+          <h1>설계 설정</h1>
+        </div>
+        <section>
+          <label class="label" for="preset">시작 형상</label>
+          <select id="preset">
+            <option value="grid">격자형 박스</option>
+            <option value="base">바닥판에서 시작</option>
+            <option value="brackets">좌우 브래킷</option>
+            <option value="custom" hidden>사용자 설계</option>
+          </select>
+        </section>
+        <section>
+          <div class="section-title">
+            <h2>외곽 치수</h2>
+            <span class="unit">mm</span>
+          </div>
+          <div id="dimensions" class="dimension-inputs"></div>
+        </section>
+        <section>
+          <div class="section-title">
+            <h2>셀 분할</h2>
+            <span class="unit" id="cell-count"></span>
+          </div>
+          <div class="tabs" id="axis-tabs" aria-label="편집할 축"></div>
+          <div class="row count-row">
+            <label>분할 칸 수</label>
+            <div class="stepper">
+              <button id="merge" aria-label="마지막 두 칸 병합">−</button
+              ><output id="count"></output
+              ><button id="split" aria-label="가장 긴 칸 이등분">+</button>
+            </div>
+          </div>
+          <div id="cell-sizes"></div>
+          <p class="hint">한 칸의 길이를 바꾸면 전체 길이도 바뀝니다.</p>
+        </section>
+        <section>
+          <div class="section-title">
+            <h2>장착 구조</h2>
+            <span class="unit">Multiconnect v2</span>
+          </div>
+          <label class="row"
+            >벽 두께<span class="number-wrap"
+              ><input
+                id="wall"
+                type="number"
+                min="1"
+                max="10"
+                step="any"
+              /><span>mm</span></span
+            ></label
+          >
+          <label class="label" for="mounting">슬롯 입구</label>
+          <select id="mounting">
+            <option value="front">앞 모서리 (−Y)</option>
+            <option value="split">좌우 브래킷의 중앙 간격</option>
+          </select>
+          <dl class="spec">
+            <div>
+              <dt>장착 피치</dt>
+              <dd>28 mm</dd>
+            </div>
+            <div>
+              <dt>바닥 두께</dt>
+              <dd id="base"></dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
+      <article class="workspace">
+        <div class="view-heading">
+          <div>
+            <span class="view-icon" data-icon="box"></span>
+            <h2>3D 작업 공간</h2>
+          </div>
+          <div class="mode-tabs">
+            <button id="edit" aria-pressed="true">
+              <span data-icon="pointer"></span>면 편집</button
+            ><button id="preview" aria-pressed="false">
+              <span data-icon="eye"></span>미리보기
+            </button>
+          </div>
+        </div>
+        <div id="stage">
+          <canvas
+            id="viewport"
+            aria-label="직육면체 셀 면 편집기. 드래그로 회전하고 면을 클릭해 전환합니다."
+          ></canvas>
+          <svg id="drawing" aria-hidden="true"></svg>
+          <div class="plane-tools">
+            <span data-icon="layers"></span><label for="plane">편집 평면</label
+            ><select id="plane">
+              <option value="all">전체</option>
+              <option value="0">X 단면</option>
+              <option value="1">Y 단면</option>
+              <option value="2">Z 단면</option></select
+            ><select id="layer" aria-label="평면 위치" hidden></select>
+          </div>
+          <div class="camera-tools">
+            <button
+              id="fit"
+              class="iconbtn"
+              aria-label="기본 보기"
+              title="기본 보기"
+              data-icon="fit"
+            ></button
+            ><button
+              id="bottom"
+              class="iconbtn"
+              aria-label="바닥 보기"
+              title="슬롯 바닥 보기"
+              data-icon="bottom"
+            ></button>
+          </div>
+          <div id="legend">
+            <span class="swatch"></span>켜진 면
+            <span class="swatch hollow"></span>꺼진 면
+          </div>
+          <div class="capture-label" id="hover-label" hidden></div>
+          <div id="stage-error" hidden></div>
+        </div>
+        <div class="view-foot">
+          <span data-icon="mouse"></span
+          ><span id="interaction">클릭 · 면 전환</span><i></i
+          ><span>드래그 · 회전</span><i></i><span>스크롤 · 확대</span
+          ><span class="spacer"></span><span class="mono">mm</span>
+        </div>
+        <div id="warning" role="status" hidden></div>
+        <footer>
+          <div class="export-info">
+            <span class="export-icon" data-icon="export"></span>
+            <div>
+              <h2>모델 내보내기</h2>
+              <span id="summary"></span>
+            </div>
+          </div>
+          <div class="exports">
+            <button data-format="stl">STL</button
+            ><button data-format="step">STEP</button
+            ><button data-format="3mf">
+              3MF <span data-icon="download"></span>
+            </button>
+          </div>
+        </footer>
+      </article>
+    </main>
+    <div id="toast" role="status" hidden></div>
+    <script defer src="assets/app.js"></script>
+  </body>
+</html>
